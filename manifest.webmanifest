@@ -1,0 +1,22 @@
+{
+  "name": "Finance",
+  "short_name": "Finance",
+  "description": "Quick entry for my personal finance tracker",
+  "id": "./",
+  "start_url": "./?src=app",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#1f3a5f",
+  "theme_color": "#1f3a5f",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Log spending", "short_name": "Log", "url": "./?tab=log", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Weekly check", "short_name": "Check", "url": "./?tab=check", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Settle up", "short_name": "Settle", "url": "./?tab=settle", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a5f">
+<title>Finance</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{--navy:#1f3a5f;--gold:#d6aa3c;--ink:#1c2430;--muted:#6b7686;--bg:#f5f6f8;--card:#fff;--line:#e3e7ec}
+  @media (prefers-color-scheme:dark){:root{--ink:#e8edf3;--muted:#93a0b0;--bg:#11151b;--card:#1a2029;--line:#2a323d}}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:460px;margin:0 auto;padding:28px 18px}
+  .logo{width:72px;height:72px;border-radius:18px;display:block;margin:10px auto 14px}
+  h1{text-align:center;font-size:22px;margin:0 0 4px}
+  p.sub{text-align:center;color:var(--muted);margin:0 0 22px;font-size:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+  .btn{display:block;width:100%;padding:15px;border:0;border-radius:12px;background:var(--navy);color:#fff;font-size:17px;font-weight:600;margin-top:10px}
+  .btn.sec{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:500;font-size:15px;padding:12px}
+  .row{display:flex;gap:8px}.row .btn{margin-top:8px}
+  input{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+  label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+  .small{font-size:12px;color:var(--muted)}
+  .err{color:#c0392b;font-size:14px;margin-top:8px}
+  .hide{display:none!important}
+  .toggle{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .toggle input{width:auto;transform:scale(1.3)}
+  iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
+  .fab{position:fixed;right:10px;bottom:76px;z-index:2;border:0;border-radius:999px;background:rgba(31,58,95,.85);color:#fff;font-size:12px;padding:6px 10px}
+</style>
+</head>
+<body>
+<div class="wrap" id="home">
+  <img class="logo" src="icon-192.png" alt="">
+  <h1>Finance</h1>
+  <p class="sub" id="status">Opening…</p>
+
+  <div id="main" class="hide">
+    <button class="btn" data-tab="log">＋ Log spending</button>
+    <div class="row">
+      <button class="btn sec" data-tab="check">✓ Weekly check</button>
+      <button class="btn sec" data-tab="settle">⇄ Settle</button>
+    </div>
+  </div>
+
+  <div class="card hide" id="setup">
+    <label for="url">Paste your Finance web-app link (it ends in <b>/exec</b>)</label>
+    <input id="url" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off">
+    <div class="err" id="err"></div>
+    <button class="btn" id="saveUrl">Save</button>
+    <div class="small" style="margin-top:10px">Saved only on this phone. You'll only need to do this once.</div>
+  </div>
+
+  <div class="card hide" id="settings">
+    <div class="toggle"><div><b>Embedded mode</b><div class="small">Hides the Google address bar. If the page stays blank or asks you to sign in, switch this off.</div></div><input type="checkbox" id="embed"></div>
+    <button class="btn sec" id="install" style="margin-top:12px" hidden>Install as app</button>
+    <button class="btn sec" id="changeUrl" style="margin-top:12px">Change web-app link</button>
+  </div>
+  <p class="small" style="text-align:center"><a href="#" id="toggleSettings" style="color:var(--muted)">Settings</a></p>
+</div>
+
+<script>
+const K_URL = 'financeExecUrl', K_MODE = 'financeEmbed', K_GONE = 'financeRedirected';
+const $ = id => document.getElementById(id);
+const ls = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+             set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} } };
+const ss = { get: k => { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+             set: (k, v) => { try { sessionStorage.setItem(k, v); } catch (e) {} } };
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+
+const params = new URLSearchParams(location.search);
+const TAB = ['log', 'check', 'settle', 'recent'].includes(params.get('tab')) ? params.get('tab') : '';
+const isValid = u => /^https:\/\/script\.google\.com\/(macros|a\/macros\/[^/]+)\/s\/[\w-]+\/exec\/?$/.test(u || '');
+
+// one-time setup via link: …/?u=<exec url>
+if (isValid(params.get('u'))) { ls.set(K_URL, params.get('u')); history.replaceState(null, '', location.pathname); }
+
+function target(tab) { const u = ls.get(K_URL); return u + (tab ? '?tab=' + tab : ''); }
+
+function go(tab) {
+  if (ls.get(K_MODE) === '1') return embed(tab);
+  ss.set(K_GONE, '1');
+  location.href = target(tab);
+}
+function embed(tab) {
+  document.body.innerHTML = '';
+  const f = document.createElement('iframe');
+  f.src = target(tab); f.allow = 'clipboard-write';
+  document.body.appendChild(f);
+  const b = document.createElement('button');
+  b.className = 'fab'; b.textContent = 'open full';
+  b.onclick = () => { location.href = target(tab); };
+  document.body.appendChild(b);
+}
+function showHome(msg) {
+  $('status').textContent = msg || 'Where to?';
+  $('main').classList.remove('hide');
+}
+function showSetup() {
+  $('status').textContent = 'One-time setup';
+  $('setup').classList.remove('hide'); $('main').classList.add('hide');
+  $('url').value = ls.get(K_URL) || '';
+}
+
+document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => go(b.dataset.tab));
+$('saveUrl').onclick = () => {
+  const u = $('url').value.trim();
+  if (!isValid(u)) { $('err').textContent = 'That doesn\'t look like an Apps Script /exec link.'; return; }
+  ls.set(K_URL, u); $('err').textContent = ''; $('setup').classList.add('hide'); go(TAB);
+};
+$('toggleSettings').onclick = e => { e.preventDefault(); $('settings').classList.toggle('hide'); };
+$('embed').checked = ls.get(K_MODE) === '1';
+$('embed').onchange = () => ls.set(K_MODE, $('embed').checked ? '1' : '0');
+$('changeUrl').onclick = showSetup;
+
+let deferred = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferred = e; $('install').hidden = false; });
+$('install').onclick = async () => { if (!deferred) return; deferred.prompt(); await deferred.userChoice; deferred = null; $('install').hidden = true; };
+
+// coming back (Back button) shows the menu instead of bouncing straight out again
+window.addEventListener('pageshow', ev => { if (ev.persisted && ls.get(K_URL)) showHome('Welcome back'); });
+
+if (!ls.get(K_URL)) showSetup();
+else if (TAB || !ss.get(K_GONE)) go(TAB);
+else showHome();
+</script>
+</body>
+</html>
