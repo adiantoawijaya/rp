@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<!-- v2 (8 Dec 2026): the keyboard shrinks the page instead of sliding it (taps landed below the box in the app);
+     dead screen: a touch that lands on the frame itself (Chrome lost its way into the app) nudges the frame back; coming back
+     to the app, the launcher checks it still answers and reloads it if it doesn't. -->
 <meta name="theme-color" content="#1f3a5f">
 <title>Finance</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -97,7 +100,39 @@ function embed(tab) {
   b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17L17 7M8 7h9v9"/></svg>';
   b.onclick = () => { location.href = target(tab); };
   document.body.appendChild(b);
+  frame = f;
+  f.addEventListener('load', () => { setTimeout(() => ping(0), 3000); setTimeout(() => ping(0), 9000); });   // learn that the app answers
 }
+
+// ---- dead screen: when you come back to the app, it must answer within 4 s, otherwise the frame is reloaded ----
+let frame = null, known = false, waiting = 0, hiddenAt = 0;
+function ping(n) {
+  const send = (w, d) => { try { w.postMessage({ fin: 'ping', n: n }, '*'); } catch (e) {} if (d < 4) try { for (let i = 0; i < w.length; i++) send(w[i], d + 1); } catch (e) {} };
+  if (frame && frame.contentWindow) send(frame.contentWindow, 0);
+}
+window.addEventListener('message', e => { if (e.data && e.data.fin === 'pong') { known = true; if (e.data.n === waiting) waiting = 0; } });
+function aliveCheck() {
+  if (!frame || !known) return;   // an app version that never answered is left alone
+  const n = Date.now(); waiting = n; ping(n);
+  setTimeout(() => { if (waiting === n) { waiting = 0; frame.src = frame.src; } }, 4000);
+}
+window.finAliveCheck = aliveCheck;   // for tests
+// A touch that lands on the frame itself never reached the app: Chrome lost its way into the frame (seen after the screen
+// changes size). Changing the frame's height by 1 px for one frame puts it back without reloading (what you typed stays);
+// if touches keep landing here, the frame is reloaded.
+let deadTaps = [];
+window.finRevived = 0;
+document.addEventListener('touchstart', e => {
+  if (!frame || e.target !== frame) return;
+  const now = Date.now(); deadTaps = deadTaps.filter(t => now - t < 6000); deadTaps.push(now);
+  if (deadTaps.length >= 4) { deadTaps = []; frame.src = frame.src; return; }
+  frame.style.height = 'calc(100% - 1px)'; frame.getBoundingClientRect();
+  requestAnimationFrame(() => { frame.style.height = ''; window.finRevived++; });
+}, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+  else if (frame && hiddenAt && Date.now() - hiddenAt > 5000) setTimeout(aliveCheck, 500);
+});
 function showHome(msg) {
   $('status').textContent = msg || 'Where to?';
   $('main').classList.remove('hide');
